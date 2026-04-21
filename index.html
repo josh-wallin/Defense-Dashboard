@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Defense News Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0b0d0f;
+    --bg2: #111418;
+    --bg3: #181c22;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --accent: #4cff91;
+    --accent-dim: rgba(76,255,145,0.12);
+    --accent-dim2: rgba(76,255,145,0.06);
+    --text: #e8eaed;
+    --text2: #8a9099;
+    --text3: #555d66;
+    --bd: #3b7cff;
+    --d1: #c44bff;
+    --dn: #ff8c42;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+    --radius: 6px;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { font-size: 14px; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ── Layout ── */
+  .shell {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 24px 64px;
+  }
+
+  /* ── Masthead ── */
+  .masthead {
+    border-bottom: 1px solid var(--border2);
+    padding: 20px 0 16px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .masthead-left { display: flex; align-items: flex-end; gap: 14px; }
+
+  .logo-mark {
+    width: 34px;
+    height: 34px;
+    border: 1.5px solid var(--accent);
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .logo-mark svg { width: 18px; height: 18px; }
+
+  .masthead-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text2);
+  }
+  .masthead-title strong {
+    display: block;
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: var(--text);
+    font-family: var(--sans);
+    margin-top: 1px;
+  }
+
+  .masthead-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--text3);
+    display: inline-block;
+    transition: background 0.3s;
+  }
+  .status-dot.live { background: var(--accent); box-shadow: 0 0 6px var(--accent); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+  .timestamp {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+  }
+
+  /* ── Buttons ── */
+  .btn {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 7px 16px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border2);
+    background: transparent;
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim2); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; border-color: var(--border); color: var(--text3); background: transparent; }
+  .btn.primary { border-color: var(--accent); color: var(--accent); background: var(--accent-dim2); }
+  .btn.primary:hover { background: var(--accent-dim); }
+  .btn.primary:disabled { opacity: 0.35; cursor: not-allowed; }
+
+  /* ── Controls bar ── */
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 0;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .source-pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    padding: 5px 13px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text3);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .source-pill:hover { border-color: var(--border2); color: var(--text2); }
+  .source-pill.active-all { border-color: var(--accent); color: var(--accent); background: var(--accent-dim2); }
+  .source-pill.active-bd { border-color: var(--bd); color: var(--bd); background: rgba(59,124,255,0.08); }
+  .source-pill.active-d1 { border-color: var(--d1); color: var(--d1); background: rgba(196,75,255,0.08); }
+  .source-pill.active-dn { border-color: var(--dn); color: var(--dn); background: rgba(255,140,66,0.08); }
+
+  .divider { width: 1px; height: 20px; background: var(--border); margin: 0 2px; }
+
+  /* ── Quick search chips ── */
+  .quick-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 0 16px;
+    flex-wrap: wrap;
+  }
+  .quick-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text3);
+  }
+  .chip {
+    font-size: 12px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text2);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .chip:hover { border-color: var(--border2); color: var(--text); background: var(--bg3); }
+
+  /* ── Stories grid ── */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 12px;
+  }
+
+  /* ── Story card ── */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    transition: border-color 0.15s, background 0.15s;
+    animation: fadeUp 0.3s ease both;
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .card:hover { border-color: var(--border2); background: var(--bg3); }
+
+  .card-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .source-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.07em;
+    padding: 2px 8px;
+    border-radius: 3px;
+    text-transform: uppercase;
+  }
+  .tag-bd { background: rgba(59,124,255,0.15); color: #7aaeff; }
+  .tag-d1 { background: rgba(196,75,255,0.15); color: #d88bff; }
+  .tag-dn { background: rgba(255,140,66,0.15); color: #ffb07a; }
+  .tag-other { background: var(--bg3); color: var(--text3); }
+
+  .card-date {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    margin-left: auto;
+  }
+
+  .card-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.45;
+  }
+
+  .card-summary {
+    font-size: 13px;
+    color: var(--text2);
+    line-height: 1.55;
+    flex: 1;
+  }
+
+  .card-link {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    text-decoration: none;
+    opacity: 0.7;
+    transition: opacity 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 2px;
+  }
+  .card-link:hover { opacity: 1; }
+
+  /* ── Empty / loading states ── */
+  .state-box {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 20px;
+    gap: 14px;
+    color: var(--text3);
+    text-align: center;
+  }
+  .state-box p { font-size: 13px; max-width: 380px; line-height: 1.6; }
+
+  .spinner {
+    width: 28px; height: 28px;
+    border: 2px solid var(--border2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.75s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--text3);
+  }
+  .loading-dots::after {
+    content: '';
+    animation: dots 1.5s steps(4, end) infinite;
+  }
+  @keyframes dots {
+    0%   { content: ''; }
+    25%  { content: '.'; }
+    50%  { content: '..'; }
+    75%  { content: '...'; }
+    100% { content: ''; }
+  }
+
+  /* ── API key modal ── */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 24px;
+    backdrop-filter: blur(4px);
+  }
+  .modal {
+    background: var(--bg2);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 32px;
+    max-width: 440px;
+    width: 100%;
+  }
+  .modal h2 {
+    font-size: 16px;
+    font-weight: 500;
+    margin-bottom: 8px;
+  }
+  .modal p {
+    font-size: 13px;
+    color: var(--text2);
+    line-height: 1.6;
+    margin-bottom: 20px;
+  }
+  .modal p a { color: var(--accent); text-decoration: none; }
+  .modal p a:hover { text-decoration: underline; }
+  .modal label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text3);
+    display: block;
+    margin-bottom: 6px;
+  }
+  .modal input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border2);
+    background: var(--bg3);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    outline: none;
+    margin-bottom: 16px;
+    transition: border-color 0.15s;
+  }
+  .modal input:focus { border-color: var(--accent); }
+  .modal input::placeholder { color: var(--text3); }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+  .modal-note {
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 14px;
+    line-height: 1.6;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── Footer ── */
+  .footer {
+    margin-top: 48px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .footer-text {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: var(--text3);
+  }
+  .footer-text span { color: var(--text2); }
+  .settings-btn {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--text3);
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 4px 8px;
+    transition: color 0.15s;
+  }
+  .settings-btn:hover { color: var(--text2); }
+
+  @media (max-width: 600px) {
+    .shell { padding: 0 16px 48px; }
+    .masthead { padding: 16px 0 12px; }
+    .masthead-title strong { font-size: 16px; }
+    .grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+  <!-- Masthead -->
+  <header class="masthead">
+    <div class="masthead-left">
+      <div class="logo-mark">
+        <svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1" y="1" width="7" height="7" stroke="#4cff91" stroke-width="1.2"/>
+          <rect x="10" y="1" width="7" height="7" stroke="#4cff91" stroke-width="1.2"/>
+          <rect x="1" y="10" width="7" height="7" stroke="#4cff91" stroke-width="1.2"/>
+          <rect x="10" y="10" width="7" height="7" stroke="#4cff91" stroke-width="1.2"/>
+        </svg>
+      </div>
+      <div class="masthead-title">
+        Open Source Intelligence
+        <strong>Defense News Terminal</strong>
+      </div>
+    </div>
+    <div class="masthead-right">
+      <span class="status-dot" id="status-dot"></span>
+      <span class="timestamp" id="timestamp">--:-- --</span>
+      <button class="btn primary" id="fetch-btn" onclick="fetchStories()">↻ Fetch latest</button>
+    </div>
+  </header>
+
+  <!-- Source filter + controls -->
+  <div class="controls">
+    <button class="source-pill active-all" data-source="all" onclick="setSource(this,'all')">All sources</button>
+    <button class="source-pill" data-source="Breaking Defense" onclick="setSource(this,'Breaking Defense')">Breaking Defense</button>
+    <button class="source-pill" data-source="Defense One" onclick="setSource(this,'Defense One')">Defense One</button>
+    <button class="source-pill" data-source="Defense News" onclick="setSource(this,'Defense News')">Defense News</button>
+    <div class="divider"></div>
+    <button class="btn" onclick="showApiModal()">API key</button>
+  </div>
+
+  <!-- Quick-search chips -->
+  <div class="quick-row">
+    <span class="quick-label">Quick search &rarr;</span>
+    <button class="chip" onclick="quickSearch('AI autonomous weapons drones defense latest')">AI &amp; autonomous</button>
+    <button class="chip" onclick="quickSearch('Pentagon budget acquisition contracts')">Pentagon budget</button>
+    <button class="chip" onclick="quickSearch('Ukraine Russia war military aid latest')">Ukraine</button>
+    <button class="chip" onclick="quickSearch('China military Taiwan Indo-Pacific')">China / Taiwan</button>
+    <button class="chip" onclick="quickSearch('Space Force satellite defense')">Space Force</button>
+    <button class="chip" onclick="quickSearch('US Navy shipbuilding fleet')">Navy &amp; fleet</button>
+    <button class="chip" onclick="quickSearch('cyber defense CYBERCOM')">Cyber</button>
+  </div>
+
+  <!-- Stories grid -->
+  <div class="grid" id="grid">
+    <div class="state-box">
+      <p>Press <strong>↻ Fetch latest</strong> to load top stories from Breaking Defense, Defense One, and Defense News — powered by Claude with live web search.</p>
+      <button class="btn primary" onclick="fetchStories()">↻ Fetch latest stories</button>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <span class="footer-text">Defense News Terminal &nbsp;/&nbsp; <span>Powered by Claude + Anthropic API</span></span>
+    <button class="settings-btn" onclick="showApiModal()">⚙ API settings</button>
+  </footer>
+
+</div>
+
+<!-- API Key Modal -->
+<div class="modal-backdrop" id="modal" style="display:none">
+  <div class="modal">
+    <h2>Anthropic API key</h2>
+    <p>
+      This dashboard calls the Anthropic API directly from your browser. Enter your API key below — it's stored only in your browser's <code>localStorage</code> and never sent anywhere except Anthropic's servers.<br><br>
+      Get a key at <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a>.
+    </p>
+    <label for="api-key-input">API key</label>
+    <input type="password" id="api-key-input" placeholder="sk-ant-..." autocomplete="off" />
+    <div class="modal-actions">
+      <button class="btn" onclick="closeModal()">Cancel</button>
+      <button class="btn primary" onclick="saveKey()">Save key</button>
+    </div>
+    <p class="modal-note">Your key is stored in <code>localStorage</code> on this device only. Clear browser data to remove it. Never share your API key publicly.</p>
+  </div>
+</div>
+
+<script>
+  /* ── State ── */
+  let stories = [];
+  let activeSource = 'all';
+
+  /* ── Clock ── */
+  function tick() {
+    const now = new Date();
+    document.getElementById('timestamp').textContent =
+      now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' LOCAL';
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  /* ── API key ── */
+  function getKey() { return localStorage.getItem('anthropic_api_key') || ''; }
+  function showApiModal() {
+    document.getElementById('api-key-input').value = getKey();
+    document.getElementById('modal').style.display = 'flex';
+  }
+  function closeModal() { document.getElementById('modal').style.display = 'none'; }
+  function saveKey() {
+    const k = document.getElementById('api-key-input').value.trim();
+    if (k) { localStorage.setItem('anthropic_api_key', k); closeModal(); }
+  }
+  document.getElementById('modal').addEventListener('click', e => {
+    if (e.target === document.getElementById('modal')) closeModal();
+  });
+
+  /* ── Source filter ── */
+  function setSource(el, source) {
+    activeSource = source;
+    document.querySelectorAll('.source-pill').forEach(p => {
+      p.className = 'source-pill';
+      if (p.dataset.source === source) {
+        if (source === 'all') p.classList.add('active-all');
+        else if (source === 'Breaking Defense') p.classList.add('active-bd');
+        else if (source === 'Defense One') p.classList.add('active-d1');
+        else if (source === 'Defense News') p.classList.add('active-dn');
+      }
+    });
+    render();
+  }
+
+  /* ── Render ── */
+  function tagClass(source) {
+    if (source === 'Breaking Defense') return 'tag-bd';
+    if (source === 'Defense One') return 'tag-d1';
+    if (source === 'Defense News') return 'tag-dn';
+    return 'tag-other';
+  }
+
+  function render() {
+    const grid = document.getElementById('grid');
+    const list = activeSource === 'all' ? stories : stories.filter(s => s.source === activeSource);
+    if (!list.length) {
+      grid.innerHTML = `<div class="state-box"><p>No stories for this source yet. Try fetching again.</p></div>`;
+      return;
+    }
+    grid.innerHTML = list.map((s, i) => `
+      <article class="card" style="animation-delay:${i * 40}ms">
+        <div class="card-meta">
+          <span class="source-tag ${tagClass(s.source)}">${s.source}</span>
+          ${s.date ? `<span class="card-date">${s.date}</span>` : ''}
+        </div>
+        <div class="card-title">${escHtml(s.title)}</div>
+        <div class="card-summary">${escHtml(s.summary)}</div>
+        ${s.url ? `<a class="card-link" href="${escHtml(s.url)}" target="_blank" rel="noopener">Read full story ↗</a>` : ''}
+      </article>
+    `).join('');
+  }
+
+  function escHtml(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  /* ── Quick search ── */
+  function quickSearch(topic) {
+    fetchStories(topic);
+  }
+
+  /* ── Fetch ── */
+  async function fetchStories(customTopic) {
+    const key = getKey();
+    if (!key) { showApiModal(); return; }
+
+    const btn = document.getElementById('fetch-btn');
+    const dot = document.getElementById('status-dot');
+    btn.disabled = true;
+    btn.textContent = 'Fetching...';
+    dot.className = 'status-dot';
+
+    const grid = document.getElementById('grid');
+    grid.innerHTML = `
+      <div class="state-box">
+        <div class="spinner"></div>
+        <span class="loading-label">Searching defense publications<span class="loading-dots"></span></span>
+      </div>`;
+
+    const prompt = customTopic
+      ? `Search the web for the top 9 most recent news stories about this defense topic: "${customTopic}".
+Focus on results from Breaking Defense, Defense One, Defense News, War on the Rocks, Janes, and similar defense publications.
+Return a JSON array of objects with fields:
+- title (headline)
+- source (publication name)
+- summary (1-2 sentence summary)
+- url (direct article URL or empty string)
+- date (e.g. "Apr 21" or "3 hours ago" or empty string)
+Return ONLY the raw JSON array. No markdown, no backticks, no explanation.`
+      : `Search the web for the top 12 most recent news stories from these U.S. defense publications: Breaking Defense, Defense One, and Defense News.
+Fetch 4 stories from each publication. Prioritize stories published in the last 48 hours.
+Return a JSON array of objects with fields:
+- title (headline)
+- source (exactly "Breaking Defense", "Defense One", or "Defense News")
+- summary (1-2 sentence summary)
+- url (direct article URL or empty string)
+- date (e.g. "Apr 21" or "3 hours ago" or empty string)
+Return ONLY the raw JSON array. No markdown, no backticks, no explanation.`;
+
+    try {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': key,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1500,
+          tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+          messages: [{ role: 'user', content: prompt }]
+        })
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error?.message || `API error ${res.status}`);
+      }
+
+      const data = await res.json();
+      const text = data.content.filter(b => b.type === 'text').map(b => b.text).join('');
+      const s = text.indexOf('['), e = text.lastIndexOf(']');
+      if (s === -1 || e === -1) throw new Error('No JSON array in response');
+      stories = JSON.parse(text.slice(s, e + 1));
+
+      render();
+      dot.className = 'status-dot live';
+      document.getElementById('timestamp').dataset.updated = new Date().toISOString();
+    } catch (err) {
+      grid.innerHTML = `
+        <div class="state-box">
+          <p style="color:#ff6b6b">${escHtml(err.message)}</p>
+          <p>Check your API key in settings or try again.</p>
+          <button class="btn" onclick="showApiModal()">Open API settings</button>
+        </div>`;
+      dot.className = 'status-dot';
+    }
+
+    btn.disabled = false;
+    btn.textContent = '↻ Fetch latest';
+  }
+
+  /* ── On load: prompt for key if missing ── */
+  window.addEventListener('load', () => {
+    if (!getKey()) showApiModal();
+  });
+</script>
+</body>
+</html>
